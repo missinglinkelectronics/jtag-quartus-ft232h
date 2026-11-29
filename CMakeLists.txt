@@ -13,7 +13,7 @@ add_library(jtag_hw_otma SHARED src/jtag_hw_otma.cpp
 )
 set_target_properties(jtag_hw_otma PROPERTIES COMPILE_FLAGS "-g -Wall -Wextra -Wno-unused-parameter -std=c++17")
 target_include_directories(jtag_hw_otma PRIVATE openocd/src /usr/include/libusb-1.0)
-set_target_properties(jtag_hw_otma PROPERTIES COMPILE_FLAGS "-DHAVE_STDINT_H -DHAVE_STDBOOL_H")
+set_target_properties(jtag_hw_otma PROPERTIES COMPILE_FLAGS "-DHAVE_STDINT_H -DHAVE_STDBOOL_H -DHAVE_LIBUSB_GET_PORT_NUMBERS")
 target_link_libraries(jtag_hw_otma usb-1.0)
 
 add_executable(test_mpsse src/test_mpsse.c

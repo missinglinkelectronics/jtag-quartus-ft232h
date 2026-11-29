@@ -33,25 +33,24 @@ EOF
 
 Add your user to `plugdev` group with `sudo adduser $USER plugdev`
 
-## Initialization
+## Configuration
 
-Before using this driver, run OpenOCD to initialize the FT232H:
+The driver initializes the FT232H itself (as OpenOCD does with
+`interface/ftdi/um232h.cfg`). It can be configured with these optional
+environment variables, set when starting `jtagd`:
+
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `JTAG_HW_OTMA_USB_LOCATION` | USB path `<bus>-<port>[.<port>]` of the FT232H (as in `/sys/bus/usb/devices`), to select one of several | first FT232H found |
+| `JTAG_HW_OTMA_CLOCK_KHZ` | JTAG clock in kHz (1 - 30000) | 6000 |
 
 ```sh
-openocd \
-    -f interface/ftdi/um232h.cfg \
-    -c "adapter speed 2000; transport select jtag; jtag newtap auto0 tap -irlen 10 -expected-id 0x029070dd; init; exit;"
+JTAG_HW_OTMA_USB_LOCATION=3-1 JTAG_HW_OTMA_CLOCK_KHZ=10000 jtagd --foreground
 ```
-
-To initialize the interface at different clock speeds, change the `adapter_khz` parameter.
-
-
-OpenOCD prebuilt binaries can be downloaded from <https://github.com/xpack-dev-tools/openocd-xpack/releases>.
 
 ## Current state
 
 - JTAG scan chain and programming of the FPGA works (see the screenshot below)
-- Initialization of the MPSSE is not implemented --> run OpenOCD once to init the device
 - Smaller improvements also pending
 
 ### Download time

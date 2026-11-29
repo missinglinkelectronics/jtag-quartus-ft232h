@@ -55,6 +55,66 @@ uint8_t *tdi_data = NULL;
 uint32_t tdo_data_count = 0;
 uint32_t tdi_data_count = 0;
 
+#define DEFAULT_CLOCK_KHZ 6000
+#define MAX_CLOCK_KHZ 30000
+
+// Open the FT232H and initialize the MPSSE as OpenOCD does with
+// interface/ftdi/um232h.cfg. Optional environment variables:
+//   JTAG_HW_OTMA_USB_LOCATION  USB path "<bus>-<port>[.<port>]" of the device
+//                              (as in /sys/bus/usb/devices), default: first
+//                              FT232H found
+//   JTAG_HW_OTMA_CLOCK_KHZ     JTAG clock in kHz, default 6000
+static struct mpsse_ctx *open_mpsse() {
+  const uint16_t vid = 0x0403;
+  const uint16_t pid = 0x6014;
+  const char *loc_env = getenv("JTAG_HW_OTMA_USB_LOCATION");
+  const char *clk_env = getenv("JTAG_HW_OTMA_CLOCK_KHZ");
+  char location[32] = "";
+  long clock_khz = DEFAULT_CLOCK_KHZ;
+
+  if (loc_env) {
+    // mpsse_open() expects "<bus>:<port>[,<port>]"
+    if (strlen(loc_env) >= sizeof(location) ||
+        strspn(loc_env, "0123456789-.") != strlen(loc_env)) {
+      LIBDEBUG("invalid JTAG_HW_OTMA_USB_LOCATION '%s'\n", loc_env);
+      return NULL;
+    }
+    strcpy(location, loc_env);
+    for (char *c = location; *c; c++) {
+      if (*c == '-') {
+        *c = ':';
+      } else if (*c == '.') {
+        *c = ',';
+      }
+    }
+  }
+
+  if (clk_env) {
+    char *end;
+    clock_khz = strtol(clk_env, &end, 10);
+    if (end == clk_env || *end || clock_khz < 1 || clock_khz > MAX_CLOCK_KHZ) {
+      LIBDEBUG("invalid JTAG_HW_OTMA_CLOCK_KHZ '%s'\n", clk_env);
+      return NULL;
+    }
+  }
+
+  struct mpsse_ctx *c =
+      mpsse_open(&vid, &pid, NULL, NULL, loc_env ? location : NULL, 0);
+  if (!c) {
+    return NULL;
+  }
+
+  mpsse_loopback_config(c, false);
+  mpsse_set_data_bits_low_byte(c, 0xf8, 0xfb);
+  mpsse_set_data_bits_high_byte(c, 0xff, 0xff);
+  mpsse_set_frequency(c, clock_khz * 1000);
+  if (mpsse_flush(c) != 0) {
+    mpsse_close(c);
+    return NULL;
+  }
+  return c;
+}
+
 char find_devs(uint32_t dev_index, char *out_desc, uint32_t api_ver) {
   LIBDEBUG("find_devs(dev_index = %d, api_ver = %d)\n", dev_index, api_ver);
 
@@ -68,12 +128,14 @@ char find_devs(uint32_t dev_index, char *out_desc, uint32_t api_ver) {
     return 0;
   }
 
-  const uint16_t vid = 0x0403;
-  const uint16_t pid = 0x6014;
   if (!ctx) {
-    ctx = mpsse_open(&vid, &pid, NULL, NULL, NULL, 0);
+    ctx = open_mpsse();
   }
   sock_debug.debug_write("[MPSSE] mpsse_open = %p\n", ctx);
+  if (!ctx) {
+    LIBDEBUG("  return 0\n");
+    return 0;
+  }
 
   strcpy(out_desc, "bus-instance");
 
